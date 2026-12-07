@@ -21,3 +21,20 @@
 - **Tapping the FAB twice quickly while the box is growing:** It **turns around** smoothly from its current intermediate size/color/radius back toward the new target without jumping or restarting from the original begin value. That shows implicit animations start from whatever value is currently displayed, not a fixed `begin`.
 - **Changing `begin: 0` to `begin: 0.5` in `TweenAnimationBuilder`:** `begin` is used **only on the first build** when the widget mounts (starting the animation or initial state from `0.5` toward `_target`). On every subsequent `setState` rebuild, `begin` is ignored and the tween animates from its current value to the new `end`.
 - **Which curve in T6 makes the logo go past its end point and come back?** `Curves.elasticOut` (its curve output exceeds `1.0` and oscillates back). Yes, it is still a `Tween<double>` between two values (`0` and `1`): the curve transforms `t` beyond `1.0`, and `Tween.lerp(t)` extrapolates past `end` and back.
+
+## Part 3 · Explicit, staggered and physics animations
+
+- **Press Repeat, comment out `_controller.dispose()`, and go back to the home list:**
+  Flutter throws a `FlutterError` in the console: `"_ExplicitDemoState#... was disposed with an active Ticker."` caused by `super.dispose()` in `State.dispose()` checking that all tickers owned by `SingleTickerProviderStateMixin` were stopped/disposed — the leaked `_controller` created in `_ExplicitDemoState` (line `late final AnimationController _controller = AnimationController(...)`) was never disposed.
+- **Change `damping: 12` to `damping: 30` and critical damping:**
+  With `damping: 30`, the spring is **overdamped**: it returns to the center more sluggishly and stops without bouncing past the center at all (whereas `damping: 12` is underdamped and oscillates past center).
+  Critical damping is $2 \times \sqrt{\text{stiffness} \times \text{mass}} = 2 \times \sqrt{180 \times 1} = 2\sqrt{180} \approx \mathbf{26.83}$. Any damping $\ge 26.83$ gives zero overshoot.
+- **Which two parts of the staggered animation run at the same time? Strict sequential intervals:**
+  `_width` (`Interval(0.25, 0.6)`) and `_radius` (`Interval(0.5, 0.8)`) overlap between `0.5` and `0.6`.
+  Strictly sequential intervals (no overlap):
+  - `_opacity`: `Interval(0.0, 0.25)`
+  - `_width`: `Interval(0.25, 0.50)`
+  - `_radius`: `Interval(0.50, 0.75)`
+  - `_color`: `Interval(0.75, 1.0)`
+- **Why does the sample use `AnimatedBuilder` and not `setState` inside an `addListener`?**
+  `setState` inside `addListener` marks the **entire `_StaggeredDemoState` / `_ExplicitDemoState` widget tree** (`Scaffold`, `AppBar`, `OverflowBar`, etc.) dirty and rebuilds everything on every frame. `AnimatedBuilder` listens to the controller directly and rebuilds **only its own `builder` subtree** on each tick, keeping the rest of the screen untouched.
