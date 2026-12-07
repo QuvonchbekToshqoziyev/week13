@@ -55,3 +55,58 @@
   **`SharedAxisTransition`** tells the user that two screens sit next to each other (horizontal/vertical/scaled spatial relationship).
   - Use **`SharedAxisTransition`** for sequential or spatially ordered flows: onboarding steps, setup wizards, date/calendar paging, or parent-to-child drill-down (`scaled`).
   - Use **`FadeThroughTransition`** for unrelated peer destinations that do not share spatial continuity, such as bottom `NavigationBar` tabs (e.g., Inbox ↔ Starred ↔ Onboarding).
+
+## Part 5 · Custom and designer-made animations
+
+- **Lottie file source & licence (T18):**
+  - File: `assets/lottie/heart.json` (`TwitterHeartButton.json` from `xvrh/lottie-flutter`)
+  - Source URL: `https://raw.githubusercontent.com/xvrh/lottie-flutter/master/example/assets/TwitterHeartButton.json`
+  - Licence: **MIT License** (`xvrh/lottie-flutter`)
+- **Rive file source & licence (T19):**
+  - File: `assets/rive/little_machine.riv` (`little_machine.riv` from `rive-app/rive-flutter`)
+  - Source URL: `https://raw.githubusercontent.com/rive-app/rive-flutter/master/example/assets/little_machine.riv`
+  - Licence: **MIT License** (`rive-app/rive-flutter`)
+- **Remove `super(repaint: progress)` and run. What stops moving? Why does changing `shouldRepaint` to `true` not fix it?**
+  The `WavePainter` wave (and `LoadingDotsPainter` dots) stop moving! Removing `super(repaint: progress)` means `RenderCustomPaint` no longer listens to `progress`, so ticks never schedule a paint pass. Changing `shouldRepaint` to `true` does not fix it because `shouldRepaint` is **only called when the widget rebuilds with a new `CustomPainter` instance**; since `_CustomDemoState.build` isn't re-invoked on controller ticks, `shouldRepaint` is never consulted.
+- **Lottie JSON `fr`, `ip`, `op` vs `composition.duration`:**
+  In `assets/lottie/heart.json`: `fr = 60` fps, `ip = 0` (in-point frame), `op = 116` (out-point frame).
+  Computed duration: $(\text{op} - \text{ip}) / \text{fr} = (116 - 0) / 60 \approx \mathbf{1.933\text{ s}}$ (1933 ms), which matches `composition.duration` reported by `Lottie.asset`'s `onLoaded`.
+- **Name one thing a Rive state machine can do that a Lottie file cannot:**
+  A Rive state machine can blend and transition interactively between multiple states at runtime based on live inputs (`SMIBool`, `SMITrigger`, `SMINumber`) and pointer hit-testing inside the artboard, whereas a Lottie file is a single linear timeline played forward/backward or scrubbed by frame progress.
+- **When is a `CustomPainter` a better choice than a Lottie file?**
+  When you need **tiny bundle size** (a few lines of Dart vs tens/hundreds of KB of JSON), **live theme/dark-mode colors** from `Theme.of(context)`, or **data-driven geometry** (charts, audio waveforms, progress rings, physics particle paths computed from live values).
+
+## Stretch Goals Notes
+
+- **Stretch goal 1 (Fling to dismiss):** Added `FrictionSimulation` in `PhysicsDemo` when fling speed exceeds `1200` px/s; slower releases spring back to center via `SpringSimulation`.
+- **Stretch goal 2 (Circular theme reveal):** Implemented `CircularThemeReveal` with `ClipPath` and an `AnimationController` growing from the tapped theme button's global center.
+- **Stretch goal 3 (Implicit-only staggered comparison):** Built `StaggeredImplicitDemo` chaining `AnimatedOpacity` and `AnimatedContainer` via `onEnd` callbacks. The **`Interval` explicit controller version is much easier to change**: adjusting timing, overlap, or reversing is just changing two numbers in `Interval(start, end)`, whereas chaining `onEnd` callbacks requires juggling a state-machine step counter, forward/reverse direction flags, and avoiding overlapping animations that fire `onEnd` unexpectedly.
+
+## Checkpoint Questions
+
+1. **Trace one frame of the explicit demo, from screen refresh to rotated logo:**
+   1. Engine VSync triggers `SchedulerBinding` frame callback -> **`Ticker`** (owned by `SingleTickerProviderStateMixin` on `_ExplicitDemoState` in `lib/demos/explicit_demo.dart`).
+   2. **`Ticker`** invokes `_controller`'s tick callback -> **`AnimationController`** (`_controller`, created in `_ExplicitDemoState` in `lib/demos/explicit_demo.dart`) updates its linear `value` in `[0.0, 1.0]` and notifies listeners.
+   3. **`CurvedAnimation`** (`_turns`, created in `_ExplicitDemoState` in `lib/demos/explicit_demo.dart`) reads `_controller.value` and transforms it with `Curves.easeInOut`.
+   4. **`RotationTransition`** (created in `_ExplicitDemoState.build` in `lib/demos/explicit_demo.dart`, which extends `AnimatedWidget` listening to `_turns`) marks its child transform dirty or updates its **`RenderTransform`** render object (`Transform.rotate` under the hood) without rebuilding `_ExplicitDemoState`.
+   5. **`RenderTransform` (render object)** applies the rotation matrix for `turns * 2π` during `paint()` and composites the rotated `FlutterLogo` layer onto the screen.
+
+2. **Implicit vs explicit — one demo each, why it fits, and when to switch:**
+   - **Implicit (`ImplicitDemo`):** `AnimatedContainer` and `AnimatedOpacity` fit because the UI simply transitions between two discrete states (`_big` true/false) on tap with no need to pause, scrub, repeat, or coordinate multiple timelines.
+   - **Explicit (`ExplicitDemo` / `StaggeredDemo`):** `AnimationController` fits because we need direct lifecycle control (`forward`, `reverse`, `repeat`, `stop`, `Slider` scrubbing, or synchronized `Interval` choreography).
+   - **When to switch:** Switch from implicit to explicit as soon as you need to repeat/loop, reverse mid-way under user control, scrub with a gesture/slider, synchronize multiple properties/widgets on one timeline, or drive motion with a physics `Simulation`.
+
+3. **What `Tween` vs `Curve` decide, and `Tween<double>(begin: 100, end: 200)` at half duration:**
+   - A **`Tween`** decides the **value range and type** (mapping `t ∈ [0, 1]` to `begin .. end`, e.g., `100` to `200` or `Colors.grey` to `Colors.teal`).
+   - A **`Curve`** decides the **pacing/rate of time** (remapping linear `t ∈ [0, 1]` into a non-linear progress `t'`).
+   - At half the duration (`t = 0.5`) for `Tween<double>(begin: 100, end: 200)`:
+     - With `Curves.linear`: $100 + (200 - 100) \times 0.5 = \mathbf{150.0}$.
+     - With `Curves.easeIn`: **smaller** than `150.0` (around `~112–125` depending on the exact easeIn cubic, because `easeIn` starts slow and accelerates later).
+
+4. **What `Hero` and `AnimatedList` each need, and what breaks when missing:**
+   - **`Hero`** needs a **matching unique `tag`** on both the source route and destination route (and no duplicate tags on the same screen). If missing or mismatched, no flight happens (or if duplicated on the same screen, Flutter throws `"There are multiple heroes that share the same tag within a subtree"` during navigation).
+   - **`AnimatedList`** needs a **`GlobalKey<AnimatedListState>`** (to call `insertItem`/`removeItem`) kept **strictly in sync with your backing list `_items`**. If `_items` changes without calling `insertItem`/`removeItem` (or indices disagree), `AnimatedList` renders wrong items or throws a `RangeError` when `itemBuilder` indexes `_items`.
+
+5. **Why every `AnimationController` must be disposed, and why `vsync` is required:**
+   - **Why `dispose()`:** Each `AnimationController` holds an active `Ticker` registered with the `SchedulerBinding`. Failing to dispose it leaks memory/CPU in release and throws `FlutterError: "... was disposed with an active Ticker"` when leaving the screen in debug.
+   - **Why `vsync`:** `vsync` (`TickerProvider`) synchronizes ticks to the display refresh rate and **mutes the `Ticker` when the widget's subtree/route is offscreen** (`TickerMode`), preventing wasted battery and invisible frame work on backgrounded routes.

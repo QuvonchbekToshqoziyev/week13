@@ -1,7 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart' show timeDilation;
+import 'package:material_ui/material_ui.dart';
 
 import 'demos/animated_list_demo.dart';
+import 'demos/custom_demo.dart';
+import 'demos/designer_demo.dart';
 import 'demos/explicit_demo.dart';
 import 'demos/hero_demo.dart';
 import 'demos/implicit_demo.dart';
@@ -9,21 +11,44 @@ import 'demos/physics_demo.dart';
 import 'demos/precanned_demo.dart';
 import 'demos/staggered_demo.dart';
 import 'demos/tween_demo.dart';
+import 'widgets/circular_theme_reveal.dart';
 
 void main() {
   timeDilation = 1.0; // try 5.0: everything runs 5x slower
   runApp(const MotionLabApp());
 }
 
-class MotionLabApp extends StatelessWidget {
+class MotionLabApp extends StatefulWidget {
   const MotionLabApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  State<MotionLabApp> createState() => _MotionLabAppState();
+}
+
+class _MotionLabAppState extends State<MotionLabApp> {
+  bool _dark = false;
+
+  void _toggleTheme() => setState(() => _dark = !_dark);
+
+  @override
+  Widget build(BuildContext context) {
+    return CircularThemeReveal(
+      isDark: _dark,
+      child: MaterialApp(
         title: 'Motion Lab',
-        theme: ThemeData(colorSchemeSeed: Colors.teal),
-        home: const HomeScreen(),
-      );
+        themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
+        theme: ThemeData(
+          colorSchemeSeed: Colors.teal,
+          brightness: Brightness.light,
+        ),
+        darkTheme: ThemeData(
+          colorSchemeSeed: Colors.teal,
+          brightness: Brightness.dark,
+        ),
+        home: HomeScreen(isDark: _dark, onToggleTheme: _toggleTheme),
+      ),
+    );
+  }
 }
 
 class Demo {
@@ -33,7 +58,14 @@ class Demo {
 }
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    this.isDark = false,
+    this.onToggleTheme,
+  });
+
+  final bool isDark;
+  final VoidCallback? onToggleTheme;
 
   static final demos = <Demo>[
     Demo('1 · Tween', (_) => const TweenDemo()),
@@ -41,8 +73,8 @@ class HomeScreen extends StatelessWidget {
     Demo('3 · Pre-canned', (_) => const PrecannedDemo()),
     Demo('4 · Implicit', (_) => const ImplicitDemo()),
     Demo('5 · Explicit', (_) => const ExplicitDemo()),
-    Demo('6 · Custom', (_) => const Placeholder()),
-    Demo('7 · Lottie / Rive', (_) => const Placeholder()),
+    Demo('6 · Custom', (_) => const CustomDemo()),
+    Demo('7 · Lottie / Rive', (_) => const DesignerDemo()),
     Demo('8 · Shared element', (_) => const HeroDemo()),
     Demo('9 · Staggered', (_) => const StaggeredDemo()),
     Demo('10 · Animated list', (_) => const AnimatedListDemo()),
@@ -50,7 +82,26 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Motion Lab')),
+        appBar: AppBar(
+          title: const Text('Motion Lab'),
+          actions: [
+            if (onToggleTheme != null)
+              Builder(
+                builder: (btnContext) => IconButton(
+                  tooltip: 'Toggle theme',
+                  icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+                  onPressed: () {
+                    final box = btnContext.findRenderObject() as RenderBox?;
+                    final center = box != null
+                        ? box.localToGlobal(box.size.center(Offset.zero))
+                        : Offset.zero;
+                    CircularThemeReveal.of(btnContext)
+                        ?.toggleAt(center, onToggleTheme!);
+                  },
+                ),
+              ),
+          ],
+        ),
         body: ListView(
           children: [
             for (final d in demos)

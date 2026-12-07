@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'staggered_implicit_demo.dart';
 import 'staggered_list_demo.dart';
 
 class StaggeredDemo extends StatefulWidget {
@@ -51,6 +52,12 @@ class _StaggeredDemoState extends State<StaggeredDemo>
               MaterialPageRoute(builder: (_) => const StaggeredListDemo()),
             ),
             child: const Text('List entrance'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const StaggeredImplicitDemo()),
+            ),
+            child: const Text('Implicit'),
           ),
         ],
       ),
