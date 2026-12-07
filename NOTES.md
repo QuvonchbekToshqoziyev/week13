@@ -38,3 +38,20 @@
   - `_color`: `Interval(0.75, 1.0)`
 - **Why does the sample use `AnimatedBuilder` and not `setState` inside an `addListener`?**
   `setState` inside `addListener` marks the **entire `_StaggeredDemoState` / `_ExplicitDemoState` widget tree** (`Scaffold`, `AppBar`, `OverflowBar`, etc.) dirty and rebuilds everything on every frame. `AnimatedBuilder` listens to the controller directly and rebuilds **only its own `builder` subtree** on each tick, keeping the rest of the screen untouched.
+
+## Part 4 · Hero, Material motion and animated lists
+
+- **T14 step 5 (`AnimatedList` vs `AnimatedGrid` in two columns):**
+  Switching from `AnimatedList` to `AnimatedGrid` required:
+  1. Changing the key from `GlobalKey<AnimatedListState>` to `GlobalKey<AnimatedGridState>`.
+  2. Supplying a `gridDelegate` (`SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 2.0)`).
+  3. Replacing `SizeTransition` in removal transitions or keeping proportional sizing suitable for fixed-aspect grid cells (grid cells don't collapse vertically like list rows, so `FadeTransition` + `ScaleTransition` or `SizeTransition` behaves within the cell).
+- **Two Heroes on the same screen with the same tag — what error appears, and at what moment?**
+  `FlutterError: "There are multiple heroes that share the same tag within a subtree."`
+  It appears **at the moment navigation starts** (`Navigator.push` / `Navigator.pop`), when the `HeroController` scans the source and destination routes' subtrees for matching Hero tags and discovers duplicate tags in the same `HeroControllerScope`.
+- **Why does `removeItem` need a builder for the removed item, when the item is already gone from `_items`?**
+  Because `_items` no longer contains the deleted element, `itemBuilder` can no longer look it up by index. Yet the row must stay visually on screen for the duration of its exit animation (`FadeTransition`/`SizeTransition`), so `removeItem` asks for a snapshot builder capturing the removed item's data so it still displays its own name while animating out.
+- **`FadeThroughTransition` or `SharedAxisTransition`: which one tells the user that two screens are next to each other in space? Where would you use each?**
+  **`SharedAxisTransition`** tells the user that two screens sit next to each other (horizontal/vertical/scaled spatial relationship).
+  - Use **`SharedAxisTransition`** for sequential or spatially ordered flows: onboarding steps, setup wizards, date/calendar paging, or parent-to-child drill-down (`scaled`).
+  - Use **`FadeThroughTransition`** for unrelated peer destinations that do not share spatial continuity, such as bottom `NavigationBar` tabs (e.g., Inbox ↔ Starred ↔ Onboarding).

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:motion_lab/demos/animated_list_demo.dart';
 import 'package:motion_lab/demos/explicit_demo.dart';
+import 'package:motion_lab/demos/hero_demo.dart';
 import 'package:motion_lab/demos/implicit_demo.dart';
 import 'package:motion_lab/demos/staggered_demo.dart';
 import 'package:motion_lab/main.dart';
@@ -65,5 +67,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getSize(find.byType(Container)).width, 200);
+  });
+
+  // T15.1: AnimatedListDemo inserts Item 4 and removes it on delete tap
+  testWidgets('AnimatedListDemo adds Item 4 and removes it on delete', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: AnimatedListDemo()));
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('Item 4'), findsOneWidget);
+
+    final item4Tile = find.ancestor(
+      of: find.text('Item 4'),
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(
+      find.descendant(of: item4Tile, matching: find.byIcon(Icons.delete)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Item 4'), findsNothing);
+  });
+
+  // T15.2: HeroDemo flies first box to HeroDetail with app bar 'box-0'
+  testWidgets('HeroDemo navigates to HeroDetail box-0 on first box tap', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: HeroDemo()));
+
+    await tester.tap(find.byType(GestureDetector).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('box-0'), findsOneWidget);
   });
 }
